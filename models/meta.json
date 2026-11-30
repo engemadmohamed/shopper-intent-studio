@@ -1,0 +1,535 @@
+{
+  "model_name": "XGBoost",
+  "threshold": 0.26,
+  "test_metrics": {
+    "model": "XGBoost (calibrated)",
+    "ROC-AUC": 0.9377817727814802,
+    "PR-AUC": 0.7555927773649581,
+    "threshold": 0.26,
+    "precision": 0.6331877729257642,
+    "recall": 0.7591623036649214,
+    "F1": 0.6904761904761905,
+    "false-alarm rate": 0.08159300631374454,
+    "TP": 290,
+    "FP": 168,
+    "FN": 92,
+    "TN": 1891
+  },
+  "best_params": {
+    "colsample_bytree": 0.9162,
+    "learning_rate": 0.0178,
+    "max_depth": 5,
+    "min_child_weight": 5,
+    "n_estimators": 310,
+    "reg_lambda": 2.4879,
+    "scale_pos_weight": 2.3,
+    "subsample": 0.6028
+  },
+  "all_models_test": [
+    {
+      "model": "Dummy (stratified)",
+      "ROC-AUC": 0.5042674352669547,
+      "PR-AUC": 0.15767129481854586,
+      "threshold": 0.5,
+      "precision": 0.16363636363636364,
+      "recall": 0.1649214659685864,
+      "F1": 0.16427640156453716,
+      "false-alarm rate": 0.15638659543467703,
+      "TP": 63,
+      "FP": 322,
+      "FN": 319,
+      "TN": 1737,
+      "cv_pr_auc (tuned)": NaN
+    },
+    {
+      "model": "Logistic Regression",
+      "ROC-AUC": 0.9260518881478073,
+      "PR-AUC": 0.7208592240923974,
+      "threshold": 0.33,
+      "precision": 0.6355353075170843,
+      "recall": 0.7303664921465969,
+      "F1": 0.679658952496955,
+      "false-alarm rate": 0.07770762506070908,
+      "TP": 279,
+      "FP": 160,
+      "FN": 103,
+      "TN": 1899,
+      "cv_pr_auc (tuned)": 0.6895487084711868
+    },
+    {
+      "model": "Decision Tree",
+      "ROC-AUC": 0.9182817613389309,
+      "PR-AUC": 0.7028210975171205,
+      "threshold": 0.7500000000000001,
+      "precision": 0.6378504672897196,
+      "recall": 0.7146596858638743,
+      "F1": 0.674074074074074,
+      "false-alarm rate": 0.07527926177756192,
+      "TP": 273,
+      "FP": 155,
+      "FN": 109,
+      "TN": 1904,
+      "cv_pr_auc (tuned)": 0.7073004981868186
+    },
+    {
+      "model": "Random Forest",
+      "ROC-AUC": 0.9317985907864592,
+      "PR-AUC": 0.7529032807574327,
+      "threshold": 0.37,
+      "precision": 0.6462264150943396,
+      "recall": 0.7172774869109948,
+      "F1": 0.6799007444168734,
+      "false-alarm rate": 0.07285089849441477,
+      "TP": 274,
+      "FP": 150,
+      "FN": 108,
+      "TN": 1909,
+      "cv_pr_auc (tuned)": 0.7500656155754268
+    },
+    {
+      "model": "XGBoost",
+      "ROC-AUC": 0.9382763451988333,
+      "PR-AUC": 0.7564447060165044,
+      "threshold": 0.47,
+      "precision": 0.6260869565217392,
+      "recall": 0.7539267015706806,
+      "F1": 0.684085510688836,
+      "false-alarm rate": 0.08353569694026226,
+      "TP": 288,
+      "FP": 172,
+      "FN": 94,
+      "TN": 1887,
+      "cv_pr_auc (tuned)": 0.7526934457466582
+    },
+    {
+      "model": "LightGBM",
+      "ROC-AUC": 0.937776687203924,
+      "PR-AUC": 0.7533653235135357,
+      "threshold": 0.49,
+      "precision": 0.6193548387096774,
+      "recall": 0.7539267015706806,
+      "F1": 0.680047225501771,
+      "false-alarm rate": 0.08596406022340942,
+      "TP": 288,
+      "FP": 177,
+      "FN": 94,
+      "TN": 1882,
+      "cv_pr_auc (tuned)": 0.749715968259309
+    }
+  ],
+  "feature_sets": [
+    {
+      "variant": "A. Raw features only (no engineering)",
+      "n_features": 65,
+      "CV PR-AUC": 0.7542996710013494,
+      "CV ROC-AUC": 0.933243824745697,
+      "test PR-AUC": 0.7580354641762932,
+      "test ROC-AUC": 0.9377512593161423
+    },
+    {
+      "variant": "B. Full: raw + engineered (deployed set)",
+      "n_features": 80,
+      "CV PR-AUC": 0.7563675164411603,
+      "CV ROC-AUC": 0.9342129945678588,
+      "test PR-AUC": 0.7564447060165044,
+      "test ROC-AUC": 0.9382763451988333
+    },
+    {
+      "variant": "C. Full without PageValues family",
+      "n_features": 77,
+      "CV PR-AUC": 0.383021253814094,
+      "CV ROC-AUC": 0.7809229345921359,
+      "test PR-AUC": 0.3775113216846775,
+      "test ROC-AUC": 0.7958858948963687
+    },
+    {
+      "variant": "D. SelectKBest mutual-info k=20",
+      "n_features": 20,
+      "CV PR-AUC": 0.7397980634086979,
+      "CV ROC-AUC": 0.9200029609897425,
+      "test PR-AUC": 0.725676569805652,
+      "test ROC-AUC": 0.9143550597682503
+    },
+    {
+      "variant": "E. SelectKBest mutual-info k=40",
+      "n_features": 40,
+      "CV PR-AUC": 0.7517911903769091,
+      "CV ROC-AUC": 0.9305831730450119,
+      "test PR-AUC": 0.7552516665034402,
+      "test ROC-AUC": 0.9353915513300056
+    },
+    {
+      "variant": "F. SelectFromModel (RF importance >= median)",
+      "n_features": 40,
+      "CV PR-AUC": 0.754789060888091,
+      "CV ROC-AUC": 0.9322347044388687,
+      "test PR-AUC": 0.7523062848086636,
+      "test ROC-AUC": 0.9365904762389103
+    },
+    {
+      "variant": "G. L1-logistic selection",
+      "n_features": 24,
+      "CV PR-AUC": 0.7488796471132751,
+      "CV ROC-AUC": 0.933376392725697,
+      "test PR-AUC": 0.757596421502145,
+      "test ROC-AUC": 0.9383513574677893
+    },
+    {
+      "variant": "H. PCA (95% variance) on encoded features",
+      "n_features": 28,
+      "CV PR-AUC": 0.7209155145632798,
+      "CV ROC-AUC": 0.9221364757280245,
+      "test PR-AUC": 0.7277434648852135,
+      "test ROC-AUC": 0.9305284677917659
+    }
+  ],
+  "permutation_importance": [
+    {
+      "feature": "PageValues",
+      "mean": 0.5461248315509015,
+      "std": 0.007142856634275681
+    },
+    {
+      "feature": "Month",
+      "mean": 0.048102911000395,
+      "std": 0.005072261833435021
+    },
+    {
+      "feature": "ExitRates",
+      "mean": 0.0416377850268463,
+      "std": 0.007967429948206465
+    },
+    {
+      "feature": "ProductRelated",
+      "mean": 0.02100851805130209,
+      "std": 0.007458399103835856
+    },
+    {
+      "feature": "Administrative",
+      "mean": 0.02003386507041341,
+      "std": 0.006631383959389918
+    },
+    {
+      "feature": "BounceRates",
+      "mean": 0.017595788943620044,
+      "std": 0.0059110294744195505
+    },
+    {
+      "feature": "ProductRelated_Duration",
+      "mean": 0.010046096046224154,
+      "std": 0.004692182325034809
+    },
+    {
+      "feature": "VisitorType",
+      "mean": 0.008095743220282892,
+      "std": 0.0026647820637852
+    },
+    {
+      "feature": "Administrative_Duration",
+      "mean": 0.0034077356665971614,
+      "std": 0.002849220825552262
+    },
+    {
+      "feature": "TrafficType",
+      "mean": 0.0020327291611140635,
+      "std": 0.00102550277598522
+    },
+    {
+      "feature": "OperatingSystems",
+      "mean": 0.000391022472887706,
+      "std": 0.0010960023043812199
+    },
+    {
+      "feature": "Region",
+      "mean": 0.00022076608017318478,
+      "std": 0.0008635338451851109
+    },
+    {
+      "feature": "SpecialDay",
+      "mean": -6.864581687437976e-05,
+      "std": 0.00013646245044351187
+    },
+    {
+      "feature": "Informational",
+      "mean": -0.0001002838782673543,
+      "std": 0.0011458689813634026
+    },
+    {
+      "feature": "Weekend",
+      "mean": -0.00020812564739096373,
+      "std": 0.0002441755266900752
+    },
+    {
+      "feature": "Browser",
+      "mean": -0.0010233708535404007,
+      "std": 0.0005025286829258527
+    },
+    {
+      "feature": "Informational_Duration",
+      "mean": -0.0015002421991163334,
+      "std": 0.0002904739993262854
+    }
+  ],
+  "segments": {
+    "k": 5,
+    "names": {
+      "0": "Engaged Browsers",
+      "1": "Bouncers",
+      "2": "High-Intent Buyers",
+      "3": "Light Window-Shoppers",
+      "4": "New-Visitor Explorers"
+    },
+    "descriptions": {
+      "0": "Long, research-heavy sessions with almost no page value: comparing or still deciding.",
+      "1": "Single-page sessions that leave immediately (bounce = exit).",
+      "2": "Deep sessions that reach high-value pages (cart/checkout path): ready to buy.",
+      "3": "Very short sessions with few page views and low engagement.",
+      "4": "Short sessions of mostly new visitors who spend most of their time on non-product (account/info) pages, with some page value."
+    },
+    "profile": [
+      {
+        "segment": 0,
+        "sessions": 4792,
+        "conversion": 0.07345575959933222,
+        "product_pages": 33.0,
+        "product_seconds": 1209.951496,
+        "bounce": 0.004166667,
+        "exit_rate": 0.02,
+        "page_values": 0.15949527068134392,
+        "pct_new_visitors": 0.10997495826377296,
+        "share": 0.3926259729619009
+      },
+      {
+        "segment": 1,
+        "sessions": 700,
+        "conversion": 0.004285714285714286,
+        "product_pages": 1.0,
+        "product_seconds": 0.0,
+        "bounce": 0.2,
+        "exit_rate": 0.2,
+        "page_values": 0.0,
+        "pct_new_visitors": 0.04,
+        "share": 0.05735354362965998
+      },
+      {
+        "segment": 2,
+        "sessions": 2334,
+        "conversion": 0.5946872322193659,
+        "product_pages": 33.0,
+        "product_seconds": 1279.554643,
+        "bounce": 0.0012084700000000001,
+        "exit_rate": 0.016405338499999998,
+        "page_values": 30.431267573003,
+        "pct_new_visitors": 0.15938303341902313,
+        "share": 0.19123310118803769
+      },
+      {
+        "segment": 3,
+        "sessions": 3013,
+        "conversion": 0.017590441420511117,
+        "product_pages": 7.0,
+        "product_seconds": 176.6666667,
+        "bounce": 0.0,
+        "exit_rate": 0.05,
+        "page_values": 0.03810924932592101,
+        "pct_new_visitors": 0.08562894125456356,
+        "share": 0.24686603850880787
+      },
+      {
+        "segment": 4,
+        "sessions": 1366,
+        "conversion": 0.08199121522693997,
+        "product_pages": 8.0,
+        "product_seconds": 201.04166665,
+        "bounce": 0.0,
+        "exit_rate": 0.023529412,
+        "page_values": 0.5189212491207906,
+        "pct_new_visitors": 0.3718887262079063,
+        "share": 0.11192134371159361
+      }
+    ],
+    "silhouette": 0.3723775873550104,
+    "seed_ari": 0.9913603224921701
+  },
+  "categories": {
+    "Month": [
+      "May",
+      "Nov",
+      "Mar",
+      "Dec",
+      "Oct",
+      "Sep",
+      "Aug",
+      "Jul",
+      "June",
+      "Feb"
+    ],
+    "OperatingSystems": [
+      "2",
+      "1",
+      "3",
+      "4",
+      "8",
+      "6",
+      "7",
+      "5"
+    ],
+    "Browser": [
+      "2",
+      "1",
+      "4",
+      "5",
+      "6",
+      "10",
+      "8",
+      "3",
+      "13",
+      "7",
+      "12",
+      "11",
+      "9"
+    ],
+    "Region": [
+      "1",
+      "3",
+      "4",
+      "2",
+      "6",
+      "7",
+      "9",
+      "8",
+      "5"
+    ],
+    "TrafficType": [
+      "2",
+      "1",
+      "3",
+      "4",
+      "13",
+      "10",
+      "6",
+      "8",
+      "5",
+      "11",
+      "20",
+      "9",
+      "7",
+      "15",
+      "19",
+      "14",
+      "18",
+      "16",
+      "12",
+      "17"
+    ],
+    "VisitorType": [
+      "Returning_Visitor",
+      "New_Visitor",
+      "Other"
+    ]
+  },
+  "numeric_stats": {
+    "Administrative": {
+      "min": 0.0,
+      "median": 1.0,
+      "mean": 2.338877509217534,
+      "p95": 9.0,
+      "p99": 14.0,
+      "max": 27.0
+    },
+    "Administrative_Duration": {
+      "min": 0.0,
+      "median": 9.0,
+      "mean": 81.64633084391741,
+      "p95": 352.2080952199999,
+      "p99": 838.7048888879935,
+      "max": 3398.75
+    },
+    "Informational": {
+      "min": 0.0,
+      "median": 0.0,
+      "mean": 0.508725931995084,
+      "p95": 3.0,
+      "p99": 6.0,
+      "max": 24.0
+    },
+    "Informational_Duration": {
+      "min": 0.0,
+      "median": 0.0,
+      "mean": 34.82545403103851,
+      "p95": 199.0,
+      "p99": 722.3791999999969,
+      "max": 2549.375
+    },
+    "ProductRelated": {
+      "min": 0.0,
+      "median": 18.0,
+      "mean": 32.04563703400246,
+      "p95": 110.0,
+      "p99": 221.0,
+      "max": 705.0
+    },
+    "ProductRelated_Duration": {
+      "min": 0.0,
+      "median": 608.9428571,
+      "mean": 1206.9824573712112,
+      "p95": 4312.9562823999995,
+      "p99": 8704.271573479999,
+      "max": 63973.52223
+    },
+    "BounceRates": {
+      "min": 0.0,
+      "median": 0.002898551,
+      "mean": 0.020370317181810736,
+      "p95": 0.14933333339999758,
+      "p99": 0.2,
+      "max": 0.2
+    },
+    "ExitRates": {
+      "min": 0.0,
+      "median": 0.025,
+      "mean": 0.041465595777222454,
+      "p95": 0.17371428579999965,
+      "p99": 0.2,
+      "max": 0.2
+    },
+    "PageValues": {
+      "min": 0.0,
+      "median": 0.0,
+      "mean": 5.94957389979615,
+      "p95": 38.301456531999975,
+      "p99": 86.10868901679969,
+      "max": 361.7637419
+    },
+    "SpecialDay": {
+      "min": 0.0,
+      "median": 0.0,
+      "mean": 0.06194182712003277,
+      "p95": 0.6,
+      "p99": 1.0,
+      "max": 1.0
+    }
+  },
+  "train_purchase_rate": 0.15628840639082342,
+  "n_train": 9764,
+  "n_test": 2441,
+  "months_in_data": [
+    "Feb",
+    "Mar",
+    "May",
+    "June",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec"
+  ],
+  "versions": {
+    "sklearn": "1.9.1",
+    "xgboost": "3.4.1",
+    "lightgbm": "4.7.0",
+    "pandas": "3.0.6",
+    "numpy": "2.5.4"
+  }
+}

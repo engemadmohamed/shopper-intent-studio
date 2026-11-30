@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+run.log
+Data_Mining_Project_run.ipynb
+.DS_Store

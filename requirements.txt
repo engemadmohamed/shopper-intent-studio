@@ -1,0 +1,9 @@
+# Runtime dependencies for the Streamlit app (minimum versions; works with newer releases)
+streamlit>=1.40
+scikit-learn>=1.5
+xgboost>=2.0
+pandas>=2.1
+numpy>=1.26
+scipy>=1.11
+plotly>=5.20
+joblib>=1.3
