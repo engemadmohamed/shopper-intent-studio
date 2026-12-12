@@ -4,9 +4,10 @@ Data Mining Final Project (AIE323) · **Project 6** · UCI *Online Shoppers Purc
 
 | | |
 |---|---|
-| **Live app** | `https://<your-app-name>.streamlit.app`  ← paste your public link here after deploying |
+| **Live app** | https://shopperintentstudio.streamlit.app/ |
 | **Notebook** | [`Data_Mining_Project.ipynb`](Data_Mining_Project.ipynb) (full workflow, executed, with outputs) |
 | **Report** | [`report/Data_Mining_Report.pdf`](report/Data_Mining_Report.pdf) |
+| **Presentation** | [`presentation/Shopper_Intent_Studio_Presentation.pptx`](presentation/Shopper_Intent_Studio_Presentation.pptx) (25 slides, includes the team slide) |
 | **Demo script** | [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) (3–5 min recorded demonstration) |
 
 ## What it does
@@ -81,7 +82,14 @@ One row per session with these columns: `Administrative, Administrative_Duration
 * **Segmentation:** K-Means on six standardised behavioural features, k = 5 chosen by silhouette / Davies-Bouldin / Calinski-Harabasz; compared with Ward hierarchical clustering.
 
 ## Team
-Add your six team members' names and IDs here.
+| No. | ID | Name |
+|---|---|---|
+| 1 | 23101425 | Emadaldin Mohamed Emad Aref |
+| 2 | 23101517 | Youssef Mohamed Moharm |
+| 3 | 23101518 | Youssef Mohammed Elbasosy |
+| 4 | 23101477 | Marwan Tamer |
+| 5 | 21100810 | Mohamed Essam Mohamed |
+| 6 | 23101870 | Adel Sobhy Abdelaziz |
 
 ## Reference
 Sakar, C.O., Polat, S.O., Katircioglu, M., Kastro, Y. (2019). *Real-time prediction of online shoppers' purchasing intention using multilayer perceptron and LSTM recurrent neural networks.* Neural Computing and Applications, 31, 6893–6908.
