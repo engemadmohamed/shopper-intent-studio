@@ -511,7 +511,7 @@ def _secret(name):
         return None
 
 
-for _k in ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL"]:
+for _k in ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL", "GEMINI_API_VERSION"]:
     if _secret(_k) and not os.environ.get(_k):
         os.environ[_k] = str(_secret(_k))
 

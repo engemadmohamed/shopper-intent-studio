@@ -76,7 +76,8 @@ every what-if answer.
 * Streamlit Community Cloud: app → **Settings → Secrets**, paste
   ```toml
   GEMINI_API_KEY = "your-key"
-  # GEMINI_MODEL = "gemini-flash-latest"   # optional
+  # GEMINI_MODEL = "gemini-2.5-flash"   # optional; if a model is not found (404) the app tries
+  #                                      # gemini-flash-latest, gemini-2.5-flash, gemini-2.0-flash, then any Flash model your key can use
   ```
 * A visitor can also paste a key in the tab's *Assistant engine* box (kept only in their browser session).
 * Without a key the assistant still works with the built-in engine, so the demo never breaks.

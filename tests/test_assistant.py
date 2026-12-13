@@ -103,7 +103,8 @@ def test_gemini_tool_loop_with_fake_client(ctx, monkeypatch):
             return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(role="model", parts=[part]))])
 
     class FakeClient:
-        def __init__(self, api_key=None):
+        def __init__(self, api_key=None, http_options=None):
+            assert http_options.api_version == "v1beta"
             self.models = FakeModels()
 
     monkeypatch.setattr(genai, "Client", FakeClient)
@@ -116,9 +117,34 @@ def test_gemini_failure_falls_back_to_builtin(ctx, monkeypatch):
     from google import genai
 
     class Boom:
-        def __init__(self, api_key=None):
+        def __init__(self, api_key=None, http_options=None):
             raise RuntimeError("no network")
 
     monkeypatch.setattr(genai, "Client", Boom)
     ans = AI.ask(ctx, "Which month has the highest conversion rate?", api_key="bad")
     assert ans.engine == "built-in" and ans.note and ans.evidence[0]["result"]["highest"]["value"] == "Nov"
+
+
+def test_gemini_404_model_falls_back_to_next_model(ctx, monkeypatch):
+    """A retired / unknown model name (404) must not break the assistant: the next model is tried."""
+    from google import genai
+    from google.genai import errors, types
+
+    used = []
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            used.append(model)
+            if model != "gemini-2.5-flash":
+                raise errors.ClientError(404, {"error": {"code": 404, "message": f"models/{model} is not found", "status": "NOT_FOUND"}})
+            part = types.Part.from_text(text="ok")
+            return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(role="model", parts=[part]))])
+
+    class FakeClient:
+        def __init__(self, api_key=None, http_options=None):
+            self.models = FakeModels()
+
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    ans = AI.ask(ctx, "hello", api_key="k")
+    assert ans.engine == "Gemini (gemini-2.5-flash)" and used == ["gemini-flash-latest", "gemini-2.5-flash"]

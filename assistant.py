@@ -22,6 +22,8 @@ import features as F
 from analytics import GROUP_DIMENSIONS, PRESETS, Context, call_tool
 
 DEFAULT_GEMINI_MODEL = "gemini-flash-latest"   # override with the GEMINI_MODEL secret / env var
+FALLBACK_GEMINI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"]
+GEMINI_API_VERSION = "v1beta"   # function calling + the "-latest" aliases live on v1beta; override with GEMINI_API_VERSION
 MAX_TOOL_ROUNDS = 6
 
 
@@ -118,8 +120,9 @@ def ask_gemini(ctx: Context, question: str, history: list | None = None, api_key
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=api_key or gemini_key())
-    model = model or os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
+    client = genai.Client(api_key=api_key or gemini_key(), http_options=types.HttpOptions(
+        api_version=os.environ.get("GEMINI_API_VERSION") or GEMINI_API_VERSION))
+    wanted = model or os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
     decls = [types.FunctionDeclaration(name=d["name"], description=d["description"], parameters_json_schema=d["parameters"])
              for d in TOOL_DECLARATIONS]
     config = types.GenerateContentConfig(
@@ -127,11 +130,47 @@ def ask_gemini(ctx: Context, question: str, history: list | None = None, api_key
         tools=[types.Tool(function_declarations=decls)],
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
     )
-    contents = []
+    history_contents = []
     for turn in (history or [])[-6:]:   # short memory: previous questions and answers as plain text
-        contents.append(types.Content(role="user" if turn["role"] == "user" else "model",
-                                      parts=[types.Part.from_text(text=turn["text"])]))
-    contents.append(types.Content(role="user", parts=[types.Part.from_text(text=question)]))
+        history_contents.append(types.Content(role="user" if turn["role"] == "user" else "model",
+                                              parts=[types.Part.from_text(text=turn["text"])]))
+    history_contents.append(types.Content(role="user", parts=[types.Part.from_text(text=question)]))
+
+    # Try the configured model, then known fallbacks, then whatever Flash model this key can use.
+    # A 404 (model retired / not available for this key) moves on to the next candidate.
+    tried, candidates, discovered = [], [wanted] + [m for m in FALLBACK_GEMINI_MODELS if m != wanted], False
+    while candidates:
+        name = candidates.pop(0)
+        if name in tried:
+            continue
+        tried.append(name)
+        try:
+            return _gemini_tool_loop(ctx, client, name, list(history_contents), config)
+        except Exception as e:  # noqa: BLE001
+            if getattr(e, "code", None) != 404:
+                raise
+            if not candidates and not discovered:
+                discovered = True
+                candidates = _discover_flash_models(client)
+    raise RuntimeError(f"No Gemini model available for this key (tried {', '.join(tried)})")
+
+
+def _discover_flash_models(client) -> list[str]:
+    """Models this API key can call with generateContent, best Flash models first."""
+    names = []
+    try:
+        for m in client.models.list():
+            actions = getattr(m, "supported_actions", None) or []
+            name = (m.name or "").removeprefix("models/")
+            if "generateContent" in actions and "flash" in name and not any(x in name for x in ("image", "tts", "audio", "live", "embedding")):
+                names.append(name)
+    except Exception:  # noqa: BLE001
+        return []
+    return sorted(names, key=lambda n: ("lite" in n, "preview" in n or "exp" in n, [-int(x) if x.isdigit() else 0 for x in re.split(r"[-.]", n)]))[:5]
+
+
+def _gemini_tool_loop(ctx: Context, client, model: str, contents: list, config) -> Answer:
+    from google.genai import types
 
     evidence = []
     for _ in range(MAX_TOOL_ROUNDS):
