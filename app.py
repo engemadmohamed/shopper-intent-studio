@@ -5,6 +5,7 @@ Everything shown here is computed from the REAL trained artefacts in ./models
 """
 import io
 import json
+import os
 from pathlib import Path
 
 import joblib
@@ -18,6 +19,9 @@ from sklearn.metrics import (average_precision_score, confusion_matrix, f1_score
                              precision_score, recall_score, roc_auc_score, roc_curve)
 
 import features as F  # same feature engineering as training (needed to unpickle the pipelines)
+import analytics as A  # evidence tools shared by the bonus features
+import assistant as AI  # bonus 1: Smart Data Mining Assistant
+import whatif as W  # bonus 2: What-If analysis engine
 
 ROOT = Path(__file__).parent
 st.set_page_config(page_title="Shopper Intent Studio", page_icon="🛒", layout="wide")
@@ -101,27 +105,9 @@ THRESH = float(META["threshold"])
 BASE_RATE = float(META["train_purchase_rate"])
 SEG_NAMES = {int(k): v for k, v in META["segments"]["names"].items()}
 SEG_DESC = {int(k): v for k, v in META["segments"]["descriptions"].items()}
-SEG_ACTION = {
-    "High-Intent Buyers": "Remove friction: show a simple checkout, free-shipping threshold or live-chat help. These visitors are close to buying.",
-    "Engaged Browsers": "They research a lot but see little value: use comparison tools, reviews, 'save for later' and reminder e-mails.",
-    "New-Visitor Explorers": "First-visit incentives (welcome discount, best-sellers) and clear navigation to product pages.",
-    "Light Window-Shoppers": "Low engagement: retarget with category recommendations and social proof.",
-    "Bouncers": "Check landing-page speed/relevance and the traffic source; these sessions leave immediately.",
-}
-ID_COLS = ["OperatingSystems", "Browser", "Region", "TrafficType"]
-
-
-def normalise(df: pd.DataFrame) -> pd.DataFrame:
-    """Make user input look exactly like the training data (types, id columns as int, Weekend as bool)."""
-    d = df[F.RAW_COLUMNS].copy()
-    for c in F.RAW_NUMERIC:
-        d[c] = pd.to_numeric(d[c], errors="coerce")
-    for c in ID_COLS:
-        d[c] = pd.to_numeric(d[c], errors="coerce").round().astype("Int64")
-    d["Weekend"] = d["Weekend"].astype(str).str.strip().str.lower().isin(["true", "1", "yes", "t", "y"])
-    d["Month"] = d["Month"].astype(str).str.strip()
-    d["VisitorType"] = d["VisitorType"].astype(str).str.strip()
-    return d
+SEG_ACTION = A.SEG_ACTION
+ID_COLS = A.ID_COLS
+normalise = A.normalise  # same input normalisation for every feature of the app
 
 
 def validate(df: pd.DataFrame):
@@ -179,21 +165,8 @@ def pca_projection():
 # ----------------------------------------------------------------------------------------------
 # Presets for the manual entry form
 # ----------------------------------------------------------------------------------------------
-BASE = dict(Administrative=1, Administrative_Duration=40.0, Informational=0, Informational_Duration=0.0,
-            ProductRelated=18, ProductRelated_Duration=600.0, BounceRates=0.005, ExitRates=0.025, PageValues=0.0,
-            SpecialDay=0.0, Month="May", OperatingSystems=2, Browser=2, Region=1, TrafficType=2,
-            VisitorType="Returning_Visitor", Weekend=False)
-PRESETS = {
-    "Typical browsing session": {},
-    "High-intent shopper": dict(Administrative=4, Administrative_Duration=120.0, Informational=1, Informational_Duration=60.0,
-                                ProductRelated=45, ProductRelated_Duration=1800.0, BounceRates=0.0, ExitRates=0.012, PageValues=35.0, Month="Nov"),
-    "Abandoned-cart style session": dict(Administrative=5, Administrative_Duration=200.0, ProductRelated=60, ProductRelated_Duration=2400.0,
-                                         BounceRates=0.003, ExitRates=0.02, PageValues=21.0, Month="Dec"),
-    "New visitor exploring": dict(ProductRelated=8, ProductRelated_Duration=200.0, Administrative=0, Administrative_Duration=0.0,
-                                  BounceRates=0.0, ExitRates=0.024, PageValues=0.5, Month="Oct", VisitorType="New_Visitor"),
-    "Bounce (one page, leaves)": dict(Administrative=0, Administrative_Duration=0.0, ProductRelated=1, ProductRelated_Duration=0.0,
-                                      BounceRates=0.2, ExitRates=0.2, Month="Mar", VisitorType="New_Visitor"),
-}
+BASE = A.BASE_SESSION  # shared with the assistant / what-if modules
+PRESETS = A.PRESETS
 
 
 def apply_preset():
@@ -220,7 +193,7 @@ if RETRAINED:
             "data at start-up using the saved hyper-parameters (same method, same split). Results are practically identical.")
 
 tabs = st.tabs(["🔮 Predict a session", "📂 Batch CSV scoring", "👥 Visitor segments", "📊 Behaviour patterns",
-                "🧪 Model performance", "ℹ️ About & limits"])
+                "🧪 Model performance", "🤖 Ask the data (AI assistant)", "🔁 What-if simulator", "ℹ️ About & limits"])
 
 # ==============================================================================================
 # TAB 1 - single session prediction
@@ -520,7 +493,306 @@ with tabs[4]:
 # ==============================================================================================
 # TAB 6 - about
 # ==============================================================================================
+# ==============================================================================================
+# BONUS - shared context for the assistant and the what-if simulator (same loaded models and data)
+# ==============================================================================================
+@st.cache_resource(show_spinner=False)
+def bonus_context():
+    return A.Context(MODEL, SEG, META, DATA, TEST)
+
+
+CTX = bonus_context()
+
+
+def _secret(name):
+    try:
+        return st.secrets.get(name)
+    except Exception:  # noqa: BLE001 - no secrets file locally
+        return None
+
+
+for _k in ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL"]:
+    if _secret(_k) and not os.environ.get(_k):
+        os.environ[_k] = str(_secret(_k))
+
+# ==============================================================================================
+# TAB 6 - BONUS 1: Smart Data Mining Assistant
+# ==============================================================================================
 with tabs[5]:
+    st.subheader("🤖 Ask the data — Smart Data Mining Assistant")
+    st.write("Ask a question in plain English or Arabic about the dataset, the conversion patterns, the visitor segments, "
+             "the model's accuracy or a what-if prediction. The assistant **does not answer from memory**: it calls analysis "
+             "tools that compute the answer from the real data and the trained models, and shows that evidence under every answer.")
+    with st.expander("⚙️ Assistant engine"):
+        user_key = st.text_input("Gemini API key (optional, used only in this browser session)", type="password",
+                                 help="Get one free at Google AI Studio. The deployed app can also read GEMINI_API_KEY from Streamlit secrets.")
+        use_llm = st.toggle("Use Gemini when a key is available", value=True)
+        st.caption(f"Model: `{os.environ.get('GEMINI_MODEL') or AI.DEFAULT_GEMINI_MODEL}`. Without a key the built-in engine answers "
+                   "(keyword intent matching over the same analysis tools).")
+    key = user_key or AI.gemini_key()
+    engine = f"Gemini (`{os.environ.get('GEMINI_MODEL') or AI.DEFAULT_GEMINI_MODEL}`) + project tools" if (key and use_llm) else "built-in engine + project tools (no API key set)"
+    st.caption(f"Answering with: **{engine}**")
+
+    if "chat" not in st.session_state:
+        st.session_state.chat = []
+    st.markdown("**Try a question:**")
+    ex_cols = st.columns(3)
+    clicked = None
+    for i, q in enumerate(AI.EXAMPLE_QUESTIONS):
+        if ex_cols[i % 3].button(q, key=f"ex_{i}", width="stretch"):
+            clicked = q
+
+    chat_box = st.container()
+    typed = st.chat_input("Ask about the data, segments, model or a what-if…")
+    question = typed or clicked
+    if question:
+        history = [{"role": m["role"], "text": m["text"]} for m in st.session_state.chat]
+        with st.spinner("Computing the answer from the project data…"):
+            ans = AI.ask(CTX, question, history=history, api_key=key, use_llm=use_llm)
+        st.session_state.chat.append({"role": "user", "text": question})
+        st.session_state.chat.append({"role": "assistant", "text": ans.text, "evidence": ans.evidence,
+                                      "engine": ans.engine, "note": ans.note})
+    with chat_box:
+        for m in st.session_state.chat:
+            with st.chat_message(m["role"]):
+                st.markdown(m["text"])
+                if m["role"] == "assistant":
+                    if m.get("note"):
+                        st.caption("ℹ️ " + m["note"])
+                    if m.get("evidence"):
+                        with st.expander(f"🔎 Evidence: {len(m['evidence'])} tool call(s) — {m['engine']}"):
+                            for ev in m["evidence"]:
+                                st.markdown(f"`{ev['tool']}({json.dumps(ev['args'])})`")
+                                st.json(ev["result"], expanded=False)
+    if st.session_state.chat and st.button("🧹 Clear conversation"):
+        st.session_state.chat = []
+        st.rerun()
+
+    st.divider()
+    st.markdown("#### ✅ Verify the assistant against the project results")
+    st.caption("Runs the demo questions and compares each number in the answer with an independent computation "
+               "(a direct pandas / scikit-learn calculation or the value saved by the notebook).")
+    if st.button("Run verification checks"):
+        with st.spinner("Checking…"):
+            checks = AI.verification_checks(CTX)
+        ok = sum(c["match"] for c in checks)
+        (st.success if ok == len(checks) else st.error)(f"{ok} of {len(checks)} checks match.")
+        st.dataframe(pd.DataFrame(checks).drop(columns=["answer"]).astype({"assistant says": str, "independent computation": str})
+                     .assign(match=lambda d: d["match"].map({True: "✅", False: "❌"})),
+                     width="stretch", hide_index=True)
+
+# ==============================================================================================
+# TAB 7 - BONUS 2: What-if simulator
+# ==============================================================================================
+FEAT_RANGES = {  # slider ranges: 0 .. ~99th percentile of the data (rates up to their max 0.2)
+    "PageValues": (0.0, 100.0, 0.5), "ExitRates": (0.0, 0.2, 0.001), "BounceRates": (0.0, 0.2, 0.001),
+    "ProductRelated": (0, 250, 1), "ProductRelated_Duration": (0.0, 9000.0, 30.0), "Administrative": (0, 15, 1),
+    "Administrative_Duration": (0.0, 900.0, 10.0), "Informational": (0, 8, 1), "Informational_Duration": (0.0, 750.0, 10.0),
+    "SpecialDay": (0.0, 1.0, 0.2),
+}
+
+with tabs[6]:
+    st.subheader("🔁 What-if simulator")
+    st.write("Change inputs or settings and the app **re-runs the real model** (calibrated XGBoost + K-Means) to compare the "
+             "original and the modified result.")
+    st.warning("What-if results show how the **model's prediction** responds. The model learned associations from past "
+               "sessions, so a predicted change is **not proof** that changing the feature would cause more purchases.", icon="⚠️")
+    wt = st.tabs(["1 · One session", "2 · All test sessions", "3 · Decision threshold", "📌 Demonstrated scenarios"])
+
+    # ---------- 1. single session ----------
+    with wt[0]:
+        src = st.radio("Start from", ["A preset", "A real held-out test session"], horizontal=True, key="wi_src")
+        if src == "A preset":
+            pname = st.selectbox("Preset", list(PRESETS), key="wi_preset")
+            original = A.preset_session(pname)
+        else:
+            idx = st.number_input(f"Test-session row (0–{len(TEST) - 1})", 0, len(TEST) - 1, 11, key="wi_idx")
+            r0 = TEST.iloc[int(idx)]
+            original = {c: (r0[c].item() if hasattr(r0[c], "item") else r0[c]) for c in F.RAW_COLUMNS}
+            original["Weekend"] = str(original["Weekend"]).lower() in {"true", "1"}
+            st.caption(f"Actual outcome of this session: **{'purchase' if int(r0['Revenue']) else 'no purchase'}**")
+        sig = json.dumps(original, default=str)
+        if st.session_state.get("wi_sig") != sig:      # new starting point -> reset the sliders to it
+            st.session_state["wi_sig"] = sig
+            for c, (lo, hi, _) in FEAT_RANGES.items():
+                v = float(original[c]) if isinstance(lo, float) else int(original[c])
+                st.session_state[f"wi_{c}"] = min(max(v, lo), hi) if c != "SpecialDay" else round(float(original[c]) * 5) / 5
+            for c in ["Month", "VisitorType", "Weekend", "TrafficType"]:
+                st.session_state[f"wi_{c}"] = original[c] if c != "TrafficType" else str(int(original[c]))
+
+        st.markdown("**Modify the session** (sliders start at the original values)")
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            for c in ["PageValues", "ExitRates", "BounceRates", "SpecialDay"]:
+                lo, hi, step = FEAT_RANGES[c]
+                if c == "SpecialDay":
+                    st.select_slider(c, [0.0, 0.2, 0.4, 0.6, 0.8, 1.0], key=f"wi_{c}")
+                else:
+                    st.slider(c, lo, hi, step=step, key=f"wi_{c}", format="%.3f" if hi <= 0.2 else "%.1f")
+        with c2:
+            for c in ["ProductRelated", "ProductRelated_Duration", "Administrative", "Administrative_Duration"]:
+                lo, hi, step = FEAT_RANGES[c]
+                st.slider(c, lo, hi, step=step, key=f"wi_{c}")
+        with c3:
+            st.selectbox("Month", META["months_in_data"], key="wi_Month")
+            st.selectbox("VisitorType", ["Returning_Visitor", "New_Visitor", "Other"], key="wi_VisitorType")
+            st.selectbox("TrafficType", sorted(META["categories"]["TrafficType"], key=int), key="wi_TrafficType")
+            st.checkbox("Weekend", key="wi_Weekend")
+        modified = dict(original)
+        for c in list(FEAT_RANGES) + ["Month", "VisitorType", "Weekend", "TrafficType"]:
+            modified[c] = st.session_state[f"wi_{c}"]
+        modified["TrafficType"] = int(modified["TrafficType"])
+        changed = {c: (original[c], modified[c]) for c in F.RAW_COLUMNS
+                   if str(original[c]) != str(modified[c]) and not (c in F.RAW_NUMERIC and abs(float(original[c]) - float(modified[c])) < 1e-9)}
+
+        errs, _ = validate(normalise(pd.DataFrame([modified])))
+        if errs:
+            for e in errs:
+                st.error(e)
+        else:
+            (p0, p1), (s0, s1) = CTX.predict(pd.DataFrame([original, modified]))
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Original probability", f"{p0:.1%}")
+            m2.metric("Modified probability", f"{p1:.1%}", f"{(p1 - p0) * 100:+.1f} pp")
+            m3.metric("Verdict", "likely buyer" if p1 >= THRESH else "unlikely", None if (p0 >= THRESH) == (p1 >= THRESH) else
+                      ("flipped to buyer" if p1 >= THRESH else "flipped to non-buyer"))
+            m4.metric("Segment", s1, None if s0 == s1 else f"was {s0}", delta_color="off")
+            g1, g2 = st.columns([1, 1.4])
+            with g1:
+                f = go.Figure(go.Bar(x=["Original", "Modified"], y=[p0, p1], marker_color=[BLUE, ACCENT],
+                                     text=[f"{p0:.1%}", f"{p1:.1%}"], textposition="outside"))
+                f.add_hline(y=THRESH, line_dash="dash", annotation_text=f"threshold {THRESH:.2f}")
+                f.update_layout(title="Purchase probability", yaxis=dict(range=[0, 1.05], tickformat=".0%"), height=360)
+                st.plotly_chart(f, width="stretch")
+            with g2:
+                sweep = st.selectbox("Sensitivity: sweep one feature for the modified session", list(FEAT_RANGES), key="wi_sweep")
+                lo, hi, _ = FEAT_RANGES[sweep]
+                grid = np.linspace(lo, hi, 41) if isinstance(lo, float) else np.unique(np.linspace(lo, hi, 41).round()).astype(int)
+                curve = W.sensitivity_curve(CTX, modified, sweep, grid)
+                f = px.line(curve, x=sweep, y="purchase_probability", markers=False, title=f"Model probability vs {sweep} (other inputs fixed)")
+                f.add_scatter(x=[original[sweep]], y=[p0], mode="markers", marker=dict(size=12, color=BLUE), name="original")
+                f.add_scatter(x=[modified[sweep]], y=[p1], mode="markers", marker=dict(size=12, color=ACCENT, symbol="diamond"), name="modified")
+                f.add_hline(y=THRESH, line_dash="dash")
+                f.update_layout(yaxis=dict(range=[0, 1], tickformat=".0%"), height=360, legend=dict(orientation="h"))
+                st.plotly_chart(f, width="stretch")
+            if changed:
+                st.markdown("**What changed:** " + "; ".join(f"`{c}` {a} → {b}" for c, (a, b) in changed.items()))
+                st.write(f"The model's probability moved by **{(p1 - p0) * 100:+.1f} percentage points**"
+                         + (f" and the session moved from **{s0}** to **{s1}**." if s0 != s1 else f"; the segment stays **{s1}**."))
+            else:
+                st.info("Move a slider to create a modified version of the session.")
+
+    # ---------- 2. population ----------
+    with wt[1]:
+        st.write(f"Apply a change to **all {len(TEST):,} held-out test sessions** and compare the model's results before and after.")
+        n_changes = st.radio("Number of changes", [1, 2], horizontal=True, key="wp_n")
+        changes = []
+        for i in range(n_changes):
+            a, b, c = st.columns([1.2, 1, 1.4])
+            feat = a.selectbox(f"Feature #{i + 1}", ["ExitRates", "BounceRates", "PageValues", "ProductRelated", "Administrative",
+                                                    "Month", "VisitorType", "Weekend", "SpecialDay"], key=f"wp_f{i}")
+            if feat in ["Month", "VisitorType", "Weekend"]:
+                op = b.selectbox("Operation", ["set"], key=f"wp_op{i}")
+                opts = {"Month": META["months_in_data"], "VisitorType": ["Returning_Visitor", "New_Visitor", "Other"], "Weekend": [True, False]}[feat]
+                val = c.selectbox("Value", opts, index=opts.index("Nov") if feat == "Month" else 0, key=f"wp_v{i}")
+            else:
+                op = b.selectbox("Operation", ["scale", "add", "set"], key=f"wp_op{i}",
+                                 help="scale = multiply by a factor, add = add a number, set = same value for everyone")
+                if op == "scale":
+                    val = c.slider("Factor (×)", 0.0, 3.0, 0.7, 0.05, key=f"wp_v{i}")
+                elif op == "add":
+                    val = c.number_input("Add", -100.0, 100.0, 5.0, key=f"wp_v{i}")
+                else:
+                    val = c.number_input("Set to", 0.0, 1000.0, 0.0, key=f"wp_v{i}")
+            changes.append({"feature": feat, "op": op, "value": val})
+        keep = st.checkbox("When page counts change, keep each session's time per page (scale the duration too)", True, key="wp_keep")
+        res = W.population_scenario(CTX, changes, keep_time_per_page=keep)
+        sm = W.summary_dict(res)
+        m = st.columns(4)
+        m[0].metric("Predicted buyers", f"{sm['predicted_buyers_after']:,}", f"{sm['predicted_buyers_change']:+,} vs {sm['predicted_buyers_before']:,}")
+        m[1].metric("Expected purchases (Σ probability)", f"{sm['expected_purchases_after']:.0f}",
+                    f"{sm['expected_purchases_after'] - sm['expected_purchases_before']:+.1f}")
+        m[2].metric("Mean probability", f"{sm['mean_probability_after']:.1%}", f"{(sm['mean_probability_after'] - sm['mean_probability_before']) * 100:+.1f} pp")
+        m[3].metric("Sessions that changed segment", f"{sm['sessions_that_changed_segment']:,}")
+        c1, c2 = st.columns(2)
+        with c1:
+            hp = pd.DataFrame({"probability": np.r_[res.p_base, res.p_new], "version": ["Original"] * len(res.p_base) + ["Modified"] * len(res.p_new)})
+            f = px.histogram(hp, x="probability", color="version", barmode="overlay", nbins=40, opacity=0.6,
+                             color_discrete_map={"Original": BLUE, "Modified": ACCENT}, title="Distribution of purchase probabilities")
+            f.add_vline(x=THRESH, line_dash="dash", annotation_text="threshold")
+            st.plotly_chart(f, width="stretch")
+        with c2:
+            ss = pd.DataFrame(sm["segment_sizes"]).T.reset_index(names="segment").melt(id_vars="segment", var_name="version", value_name="sessions")
+            ss["version"] = ss["version"].map({"before": "Original", "after": "Modified"})
+            f = px.bar(ss, x="segment", y="sessions", color="version", barmode="group", color_discrete_map={"Original": BLUE, "Modified": ACCENT},
+                       title="Sessions per segment")
+            st.plotly_chart(f, width="stretch")
+        c1, c2 = st.columns(2)
+        with c1:
+            tr = W.segment_transitions(res)
+            f = px.imshow(tr, text_auto=True, color_continuous_scale="Blues", title="Segment migration (rows = original, columns = modified)", aspect="auto")
+            f.update_coloraxes(showscale=False)
+            st.plotly_chart(f, width="stretch")
+        with c2:
+            by = (pd.DataFrame({"segment": res.seg_base, "Original": res.p_base, "Modified": res.p_new})
+                  .groupby("segment")[["Original", "Modified"]].mean().reset_index().melt(id_vars="segment", var_name="version", value_name="mean probability"))
+            f = px.bar(by, x="segment", y="mean probability", color="version", barmode="group", title="Mean probability by original segment",
+                       color_discrete_map={"Original": BLUE, "Modified": ACCENT})
+            f.update_yaxes(tickformat=".0%")
+            st.plotly_chart(f, width="stretch")
+
+    # ---------- 3. threshold ----------
+    with wt[2]:
+        st.write("A **settings** what-if: the model's probabilities stay the same, only the decision threshold that turns a "
+                 "probability into “likely buyer” changes. Evaluated on the held-out test set.")
+        c1, c2 = st.columns(2)
+        t0 = c1.slider("Original threshold", 0.05, 0.9, THRESH, 0.01, key="wt_t0")
+        t1 = c2.slider("Modified threshold", 0.05, 0.9, 0.5, 0.01, key="wt_t1")
+        tt = W.threshold_tradeoff(CTX, [t0, t1]).assign(version=["Original", "Modified"])
+        show = tt[["version", "threshold", "precision", "recall", "F1", "false_alarm_rate", "flagged_sessions", "TP", "FP", "FN"]]
+        st.dataframe(show.style.format({"precision": "{:.3f}", "recall": "{:.3f}", "F1": "{:.3f}", "false_alarm_rate": "{:.3f}"}), hide_index=True, width="stretch")
+        curve = W.threshold_tradeoff(CTX, np.round(np.arange(0.05, 0.91, 0.01), 2))
+        f = px.line(curve.melt(id_vars="threshold", value_vars=["precision", "recall", "F1"], var_name="metric"), x="threshold", y="value",
+                    color="metric", title="Precision / recall / F1 vs threshold (test set)")
+        f.add_vline(x=t0, line_dash="dash", line_color=BLUE, annotation_text="original")
+        f.add_vline(x=t1, line_dash="dot", line_color=ACCENT, annotation_text="modified")
+        st.plotly_chart(f, width="stretch")
+        o, n = tt.iloc[0], tt.iloc[1]
+        st.write(f"Moving the threshold from **{t0:.2f}** to **{t1:.2f}** changes precision {o.precision:.3f} → **{n.precision:.3f}**, "
+                 f"recall {o.recall:.3f} → **{n.recall:.3f}** and the number of flagged sessions {o.flagged_sessions} → **{n.flagged_sessions}** "
+                 f"(missed buyers {o.FN} → {n.FN}, false alarms {o.FP} → {n.FP}).")
+
+    # ---------- demonstrated scenarios ----------
+    with wt[3]:
+        st.write("Four ready-made scenarios, recomputed live with the real model. The interpretation explains the observed change.")
+        a = A.what_if_session(CTX, **{k: v for k, v in W.DEMO_SCENARIOS["A. Session reaches a value page (PageValues 0 -> 25)"].items() if k != "kind"})
+        b = W.summary_dict(W.population_scenario(CTX, W.DEMO_SCENARIOS["B. Every test session's exit rate falls by 30%"]["changes"]))
+        c = W.summary_dict(W.population_scenario(CTX, W.DEMO_SCENARIOS["C. Same sessions happen in November instead of their real month"]["changes"]))
+        d = W.threshold_tradeoff(CTX, [THRESH, 0.5])
+        st.markdown(f"""
+**A. A typical session reaches a value page (PageValues 0 → 25).** Probability {a['before']['purchase_probability']:.1%} → **{a['after']['purchase_probability']:.1%}**,
+segment {a['before']['segment']} → **{a['after']['segment']}**. *Why:* PageValues is by far the most important feature (permutation importance 0.546);
+a positive page value means the visitor reached pages that usually precede a transaction, so the model treats it as a strong buying signal.
+
+**B. Every test session's exit rate falls by 30 %.** Predicted buyers {b['predicted_buyers_before']} → **{b['predicted_buyers_after']}**
+({b['predicted_buyers_change']:+d}); expected purchases {b['expected_purchases_before']:.0f} → **{b['expected_purchases_after']:.0f}**; {b['sessions_that_changed_segment']} sessions changed segment.
+*Why:* ExitRates is the third most important feature and buyers have lower exit rates, so the model raises most probabilities a little.
+The effect is small compared with PageValues: reducing exits alone barely changes the outcome in the model's view.
+
+**C. The same sessions happen in November.** Predicted buyers {c['predicted_buyers_before']} → **{c['predicted_buyers_after']}** ({c['predicted_buyers_change']:+d});
+expected purchases {c['expected_purchases_before']:.0f} → **{c['expected_purchases_after']:.0f}**. Segments do not change ({c['sessions_that_changed_segment']} moved) because
+the month is not a clustering feature. *Why:* November has the highest conversion in the data (25.5 % vs 15.6 % overall) and Month is the second most important feature.
+This is seasonality the model learned from one year of one shop, not a promise that moving a campaign to November causes sales.
+
+**D. Decision threshold 0.26 → 0.50 (settings).** Precision {d.precision[0]:.3f} → **{d.precision[1]:.3f}**, recall {d.recall[0]:.3f} → **{d.recall[1]:.3f}**,
+flagged sessions {d.flagged_sessions[0]} → **{d.flagged_sessions[1]}**. *Why:* a stricter threshold flags fewer sessions; the flagged ones are more often real buyers
+(fewer false alarms) but more buyers are missed. Use a low threshold for cheap actions (a reminder e-mail) and a high one for costly ones (a discount).
+
+_Model predictions do not establish causation: they show what the model associates with buying in past data._
+""")
+
+
+with tabs[7]:
     st.subheader("About this application")
     st.markdown(f"""
 **Data.** UCI *Online Shoppers Purchasing Intention* (12,330 sessions, 17 features, target `Revenue`). After removing 125 exact duplicates

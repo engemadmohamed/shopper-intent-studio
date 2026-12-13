@@ -15,6 +15,10 @@ Data Mining Final Project (AIE323) · **Project 6** · UCI *Online Shoppers Purc
 * **Segments** sessions into 5 behavioural groups with K-Means and suggests an action per group.
 * **Explores** conversion patterns (month, visitor type, traffic source, …) with interactive charts.
 * **Evaluates** the model live on a held-out test set (threshold slider, ROC/PR curves, confusion matrix, ablations).
+* **Bonus 1 — Smart Data Mining Assistant** (`🤖 Ask the data`): ask questions in English or Arabic; Gemini (function calling) or a built-in engine answers **only from tools that compute on the real data and models**, with the evidence shown under each answer and a one-click verification against independent computations.
+* **Bonus 2 — What-If simulator** (`🔁 What-if simulator`): change a session's inputs, apply a change to all test sessions, or move the decision threshold; the real model is re-run and original vs modified results are compared with charts.
+
+Details, verified questions and demonstrated scenarios: [`BONUS.md`](BONUS.md) · Arabic explanation: [`docs/BONUS_AR.md`](docs/BONUS_AR.md).
 
 ## Headline results (held-out test set, 2,441 sessions)
 | Model | ROC-AUC | PR-AUC | Precision | Recall | F1 | False-alarm rate |
@@ -31,6 +35,11 @@ Without `PageValues` the same pipeline falls to PR-AUC ≈ 0.38 (see report, "Li
 ```
 ├── app.py                      # Streamlit application (uses the real trained models)
 ├── features.py                 # shared feature engineering + preprocessing (training AND inference)
+├── analytics.py                # bonus: evidence tools computed from the real data/models
+├── assistant.py                # bonus 1: Smart Data Mining Assistant (Gemini + built-in engine)
+├── whatif.py                   # bonus 2: what-if analysis engine
+├── tests/                      # pytest suite for the bonus features
+├── BONUS.md                    # bonus documentation (verified questions, scenarios)
 ├── Data_Mining_Project.ipynb   # complete workflow: EDA → preprocessing → models → evaluation → segmentation → export
 ├── models/
 │   ├── purchase_model.joblib   # calibrated XGBoost pipeline (engineer → scale/encode → model)
@@ -53,6 +62,15 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 Any recent Python (3.11–3.14) works. If your library versions differ from the ones used for training (`requirements-pinned.txt`), the app automatically rebuilds the models from the data at start-up (a few seconds, same method and hyper-parameters) and shows a notice. Always run `python -m pip install -r requirements.txt` and `python -m streamlit run app.py` with the same Python.
+
+### AI assistant key (optional)
+The assistant uses Google Gemini when `GEMINI_API_KEY` is set (free key: <https://aistudio.google.com/apikey>). Locally: `export GEMINI_API_KEY=...`; on Streamlit Cloud: **Settings → Secrets** → `GEMINI_API_KEY = "..."` (see `.streamlit/secrets.toml.example`). Without a key the assistant uses its built-in engine, so the app always works.
+
+### Run the tests
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
 
 ### Re-train everything / re-run the notebook
 ```bash
